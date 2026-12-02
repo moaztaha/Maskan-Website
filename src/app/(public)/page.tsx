@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { HomePageContent } from "@/components/property/HomePageContent";
+import { HomePageContent } from "@/components/home/HomePageContent";
 import {
   getFeaturedProperties,
   getLatestProperties,
@@ -17,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "Find Your Ideal Home in Egypt | Maskan",
     description:
-      "Explore verified properties for sale and rent across Egypt with Maskan.",
+          "Explore apartments, villas, and properties for sale and rent across Egypt with Maskan.",
+
   };
 }
 

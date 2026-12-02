@@ -22,9 +22,9 @@ import type {
 } from "@/types/property";
 import { HOME_PROPERTY_CATEGORY_ORDER } from "@/lib/constants/property";
 import { buildQueryString } from "@/lib/utils/filters";
-import { PropertyGrid } from "@/components/property/PropertyGrid";
+import { PropertyGrid } from "@/components/home/PropertyGrid";
 import { Container } from "@/components/layout/Container";
-import { SearchForm } from "@/components/property/SearchForm";
+import { SearchForm } from "@/components/home/SearchForm";
 
 const categoryIcons: Record<PropertyType, typeof House> = {
   APARTMENT: Building2,
@@ -62,6 +62,7 @@ export function HomePageContent({
 }) {
   return (
     <div className="home-page">
+      
       <section className="hero-section" aria-labelledby="home-title">
         <Image
           alt="Contemporary residential buildings and green landscaping in New Cairo"
@@ -82,7 +83,7 @@ export function HomePageContent({
       <PropertyGrid
         heading="Featured Properties"
         properties={featuredProperties}
-        actionHref={"/properties?" + buildQueryString({ sort: "newest" })}
+          actionHref="/properties?featured=true"
       />
 
       <Container as="section" className="content-section city-section" aria-labelledby="city-heading">

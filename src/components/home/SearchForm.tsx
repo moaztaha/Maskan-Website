@@ -12,6 +12,8 @@ import {
 import { buildQueryString, parseFilters, type SearchParams } from "@/lib/utils/filters";
 import type { Area, City, PropertyFilters } from "@/types/property";
 
+
+
 export function SearchForm({
   cities,
   areas,
@@ -21,6 +23,8 @@ export function SearchForm({
   areas: Area[];
   initialFilters: PropertyFilters;
 }) {
+
+  
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -31,6 +35,7 @@ export function SearchForm({
     const query = buildQueryString(parseFilters(params));
     startTransition(() => router.push(query ? "/properties?" + query : "/properties"));
   }
+
 
   return (
     <form className="search-panel" onSubmit={submitSearch} aria-busy={isPending}>

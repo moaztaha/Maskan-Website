@@ -1,6 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { BedDouble, Bath, MapPin, Ruler, Star } from "lucide-react";
+import { motion } from "motion/react";
 import type { Property } from "@/types/property";
 import { PROPERTY_PURPOSE_LABELS } from "@/lib/constants/property";
 import { formatPrice } from "@/lib/utils/format-price";
@@ -9,7 +12,14 @@ export function PropertyCard({ property }: { property: Property }) {
   const cover = property.images.find((image) => image.isCover) ?? property.images[0];
 
   return (
-    <article className="property-card font-[var(--font-inter)]">
+    <motion.article
+      className="property-card font-[var(--font-inter)]"
+      initial={{ opacity: 0.8, y: 8 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.12 }}
+      whileHover={{ y: -3 }}
+      transition={{ duration: 0.24, ease: "easeOut" }}
+    >
       <Link className="property-image-link" href={"/properties/" + property.slug}>
         {cover ? (
           <Image
@@ -51,6 +61,6 @@ export function PropertyCard({ property }: { property: Property }) {
           <span><Ruler size={17} aria-hidden="true" />{property.areaSqm} m²</span>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }

@@ -1,7 +1,6 @@
 "use server";
 
 import { z } from "zod";
-import { redirect } from "next/navigation";
 
 import { authenticateAdmin } from "@/server/auth/authenticate-admin";
 import { createSession, deleteSession } from "@/server/auth/session";
@@ -23,20 +22,25 @@ export async function loginAdmin(formData: FormData) {
         };
     }
 
-    const admin = await authenticateAdmin(validation.data);
+    try {
+        const admin = await authenticateAdmin(validation.data);
 
-    if (!admin) {
+        if (!admin) {
+            return {
+                error: "Invalid email or password.",
+            };
+        }
+
+        await createSession(admin.id);
+        return { ok: true as const };
+    } catch {
         return {
-            error: "Invalid email or password.",
+            error: "Unable to sign in right now. Please try again.",
         };
     }
-
-    await createSession(admin.id);
-
-    redirect("/admin");
 }
 
 export async function logoutAdmin() {
     await deleteSession();
-    redirect("/admin/login");
+    return { ok: true as const };
 }

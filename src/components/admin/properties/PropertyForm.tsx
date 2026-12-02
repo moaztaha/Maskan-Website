@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, ImagePlus, LoaderCircle, Trash2 } from "lucide-react";
+import { ImagePlus, LoaderCircle, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { motion } from "motion/react";
 import { createProperty, updateProperty } from "@/server/actions/properties";
 import { propertySchema, type PropertyInput } from "@/lib/validations/property.schema";
 import { z } from "zod";
@@ -39,7 +41,6 @@ export function PropertyForm({ governorates, cities, areas, amenities, property 
   property?: ExistingProperty;
 }) {
   const router = useRouter();
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [previews, setPreviews] = useState<(string | null)[]>([0, 1, 2].map((position) => property?.images.find((image) => image.position === position)?.url ?? null));
   const [busy, setBusy] = useState(false);
   const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormValues, unknown, PropertyInput>({
@@ -63,7 +64,7 @@ export function PropertyForm({ governorates, cities, areas, amenities, property 
 
   function setImage(index: number, file?: File) {
     if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
-      setFeedback({ type: "error", text: "Choose a JPG, PNG, or WebP image smaller than 5MB." });
+      toast.error("Choose a JPG, PNG, or WebP image smaller than 5MB.");
       return;
     }
     const next = [...(imageValues ?? [])];
@@ -73,17 +74,23 @@ export function PropertyForm({ governorates, cities, areas, amenities, property 
       next[index] = { ...next[index], file };
       nextPreviews[index] = URL.createObjectURL(file);
     } else {
-      next[index] = { ...next[index], file: null as unknown as File };
-      nextPreviews[index] = null;
-    }
+    next[index] = {
+        ...next[index],
+        file: null,
+    };
+
+    nextPreviews[index] =
+        property?.images.find(
+            (image) => image.position === index
+        )?.url ?? null;
+}
     setPreviews(nextPreviews);
     setValue("images", next, { shouldValidate: true, shouldDirty: true });
-    setFeedback(null);
   }
 
   async function submit(values: FormValues) {
     setBusy(true);
-    setFeedback(null);
+    const toastId = toast.loading(property ? "Updating property…" : "Creating property…");
     try {
       const data = new FormData();
       for (const key of ["title", "description", "purpose", "type", "price", "areaSqm", "status", "bedrooms", "bathrooms", "floor", "finishing", "yearBuilt", "governorateId", "cityId", "areaId", "addressDetails"] as const) {
@@ -94,27 +101,34 @@ export function PropertyForm({ governorates, cities, areas, amenities, property 
       (values.amenities ?? []).forEach((id) => data.append("amenities", id));
       values.images.forEach((image, index) => {
         if (image.file) data.set(`image-${index}`, image.file);
-        data.set(`imageAlt-${index}`, image.alt);
+        data.set(`imageAlt-${index}`, image.alt ?? "");
       });
       const result = property ? await updateProperty(property.id, data) : await createProperty(data);
       if (!result.ok) {
-        setFeedback({ type: "error", text: result.error });
+        toast.error(result.error, { id: toastId });
         return;
       }
-      setFeedback({ type: "success", text: property ? "Property updated successfully. Returning to properties…" : "Property created successfully. Returning to properties…" });
+      toast.success(property ? "Property and images updated successfully." : "Property and images created successfully.", { id: toastId });
       router.push("/admin/properties");
       router.refresh();
     } catch {
-      setFeedback({ type: "error", text: "Unable to create the property. Please try again." });
-    } finally {
+      toast.error(property ? "Unable to update the property. Please try again." : "Unable to create the property. Please try again.", { id: toastId });
+}finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit(submit)} className="space-y-6">
-      {feedback && <div role={feedback.type === "error" ? "alert" : "status"} className={`flex items-center gap-2 rounded-lg border p-4 text-sm ${feedback.type === "error" ? "border-danger/30 bg-danger/5 text-danger" : "border-green-300 bg-green-50 text-green-800"}`}>{feedback.type === "error" ? <AlertCircle size={18} /> : <Check size={18} />}{feedback.text}</div>}
-
+    <form
+  onSubmit={handleSubmit(
+    submit,
+    (errors) => {
+      console.log("FORM VALIDATION ERRORS:", errors);
+      toast.error("Please correct the highlighted fields.");
+    }
+  )}
+  className="space-y-6"
+>
       <section className={sections}>
         <div><h2 className="font-[var(--font-cairo)] text-xl font-semibold text-text-primary">1. Basic Information</h2><p className="mt-1 text-sm text-text-secondary">General listing identity, purpose, and property type.</p></div>
         <Field label="Property Title *" error={errors.title?.message}><input {...register("title")} className={inputClass} placeholder="e.g. Modern apartment in New Cairo" /></Field>
@@ -166,9 +180,8 @@ export function PropertyForm({ governorates, cities, areas, amenities, property 
       {previews[index] ? <img src={previews[index]!} alt={imageValues?.[index]?.alt || `Property image ${index + 1} preview`} className="absolute inset-0 size-full object-cover" /> : <div className="flex flex-col items-center gap-2 text-text-muted"><ImagePlus size={28} /><span className="text-xs">{index === 0 ? "Cover image" : `Image ${index + 1}`}</span></div>}
             </div>
             <div className="space-y-3">
-              <div className="flex items-center justify-between"><p className="text-sm font-semibold text-text-primary">{index === 0 ? "Cover image" : `Additional image ${index}`}</p>{previews[index]?.startsWith("blob:") && <button type="button" onClick={() => setImage(index)} className="inline-flex items-center gap-1 text-xs text-danger hover:underline"><Trash2 size={14} />Remove</button>}</div>
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setImage(index, event.target.files?.[0])} className="block w-full text-sm text-text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-medium file:text-primary" />
-              <Field label="Image description (alt text) *" error={errors.images?.[index]?.alt?.message}><input value={imageValues?.[index]?.alt ?? ""} onChange={(event) => { const next = [...(imageValues ?? [])]; next[index] = { ...next[index], alt: event.target.value }; setValue("images", next, { shouldValidate: true }); }} className={inputClass} placeholder="Describe what this photo shows" /></Field>
+              <div className="flex items-center justify-between"><p className="text-sm font-semibold text-text-primary">{index === 0 ? "Cover image" : `Additional image ${index}`}</p>{previews[index]?.startsWith("blob:") && <motion.button type="button" onClick={() => setImage(index)} className="inline-flex items-center gap-1 text-xs text-danger hover:underline" whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }}><Trash2 size={14} />Remove</motion.button>}</div>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setImage(index, event.target.files?.[0])} className="block w-full text-sm text-text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-medium file:text-primary cursor-pointer" />
               {errors.images?.[index]?.file?.message && <p className="text-xs text-danger">{String(errors.images[index]?.file?.message)}</p>}
             </div>
           </div>
@@ -176,8 +189,8 @@ export function PropertyForm({ governorates, cities, areas, amenities, property 
       </section>
 
       <div className="flex flex-col-reverse justify-end gap-3 border-t border-border pt-5 sm:flex-row">
-        <button type="button" onClick={() => router.push("/admin/properties")} className="rounded-lg border border-border px-5 py-3 text-sm font-semibold text-text-secondary hover:bg-bg-subtle">Cancel</button>
-        <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60">{busy && <LoaderCircle className="animate-spin" size={17} />}{busy ? "Saving property…" : property ? "Update Property" : "Create Property"}</button>
+        <motion.button type="button" onClick={() => router.push("/admin/properties")} className="rounded-lg border border-border px-5 py-3 text-sm font-semibold text-text-secondary hover:bg-bg-subtle" whileHover={{ y: -1 }} whileTap={{ scale: 0.98 }}>Cancel</motion.button>
+        <motion.button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold !text-white shadow-sm transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60" whileHover={{ y: busy ? 0 : -1 }} whileTap={{ scale: busy ? 1 : 0.98 }}>{busy && <LoaderCircle className="animate-spin" size={17} />}{busy ? "Saving property…" : property ? "Update Property" : "Create Property"}</motion.button>
       </div>
     </form>
   );

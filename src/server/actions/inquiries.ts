@@ -4,6 +4,8 @@ import "server-only";
 import { prisma } from "@/server/db/prisma";
 import { inquirySchema } from "@/lib/validations/inquiry.schema";
 import type { InquirySubmissionResult } from "@/types/inquiry";
+import { getCurrentAdmin } from "@/server/auth/get-current-admin";
+import { revalidatePath } from "next/cache";
 
 export async function submitInquiry(
   formData: FormData,
@@ -58,5 +60,18 @@ export async function submitInquiry(
       ok: false,
       error: "Unable to submit your inquiry. Please try again.",
     };
+  }
+}
+
+export async function deleteInquiry(inquiryId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const admin = await getCurrentAdmin();
+  if (!admin) return { ok: false, error: "You are not authorized to delete inquiries." };
+
+  try {
+    await prisma.inquiry.delete({ where: { id: inquiryId } });
+    revalidatePath("/admin");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Unable to delete this inquiry. Please try again." };
   }
 }

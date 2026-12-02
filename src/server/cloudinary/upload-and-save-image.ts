@@ -7,7 +7,7 @@ import { uploadImage } from "./uplode-image";
 type UploadAndSaveImageInput = {
     file: File;
     propertyId: string;
-    alt: string;
+     alt?: string;
     position?: number;
     isCover?: boolean;
 };
@@ -27,7 +27,7 @@ export async function uploadAndSaveImage(
             propertyId: input.propertyId,
             publicId: uploadedImage.publicId,
             url: uploadedImage.url,
-            alt: input.alt,
+            alt: input.alt ?? "",
             width: uploadedImage.width,
             height: uploadedImage.height,
             position: input.position,

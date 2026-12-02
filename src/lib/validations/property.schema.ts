@@ -126,30 +126,27 @@ export const propertySchema = z.object({
     amenities: z.array(z.string()).default([]),
 
     // Images
-    images: z
-        .array(
-            z.object({
-                file: z
-                    .instanceof(File, {
-                        error: "Please select a valid image.",
-                    })
-                    .refine(
-                        (file) =>
-                            ["image/jpeg", "image/png", "image/webp"].includes(file.type),
-                        "Only JPG, PNG, and WebP images are allowed.",
-                    )
-                    .refine(
-                        (file) => file.size <= 5 * 1024 * 1024,
-                        "Image size must not exceed 5MB.",
-                    ).nullable().optional(),
+images: z
+    .array(
+        z.object({
+            file: z
+                .instanceof(File)
+                .refine(
+                    (file) =>
+                        ["image/jpeg", "image/png", "image/webp"].includes(file.type),
+                    "Only JPG, PNG, and WebP images are allowed.",
+                )
+                .refine(
+                    (file) => file.size <= 5 * 1024 * 1024,
+                    "Image size must not exceed 5MB.",
+                )
+                .nullable()
+                .optional(),
 
-                alt: z
-                    .string()
-                    .trim()
-                    .min(1, "Image description is required."),
-            }),
-        )
-        .length(3, "Exactly 3 images are required."),
+            alt: z.string().trim().optional().default(""),
+        }),
+    )
+    .length(3, "Exactly 3 images are required."),
 });
 
 export type PropertyInput = z.infer<typeof propertySchema>;

@@ -6,11 +6,38 @@ import { getAreasByCity, getCities } from "@/server/queries/locations";
 import { parseFilters, type SearchParams } from "@/lib/utils/filters";
 import { PropertyListingSkeleton } from "@/components/ui/LoadingSkeletons";
 
-export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
   const filters = parseFilters(await searchParams);
+
+  const purpose = filters.purpose ?? "SALE";
+  const page = filters.page ?? 1;
+
+  const canonicalParams = new URLSearchParams({
+    purpose,
+  });
+
+  if (page > 1) {
+    canonicalParams.set("page", String(page));
+  }
+
   return {
-    title: filters.purpose === "RENT" ? "Properties for Rent | Maskan" : "Properties for Sale | Maskan",
-    description: "Browse properties across Egypt at the best prices and locations.",
+    title:
+      purpose === "RENT"
+        ? "Properties for Rent | Maskan"
+        : "Properties for Sale | Maskan",
+
+    description:
+      purpose === "RENT"
+        ? "Browse properties for rent across Egypt with Maskan."
+        : "Browse properties for sale across Egypt with Maskan.",
+
+    alternates: {
+      canonical: `/properties?${canonicalParams.toString()}`,
+    },
   };
 }
 

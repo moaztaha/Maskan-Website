@@ -143,6 +143,24 @@ a {
   text-decoration: none;
 }
 
+a[href]:not([aria-disabled="true"]),
+button:not(:disabled):not([aria-disabled="true"]),
+input[type="button"]:not(:disabled):not([aria-disabled="true"]),
+input[type="submit"]:not(:disabled):not([aria-disabled="true"]),
+input[type="image"]:not(:disabled):not([aria-disabled="true"]),
+select:not(:disabled):not([aria-disabled="true"]),
+input[type="checkbox"]:not(:disabled):not([aria-disabled="true"]),
+input[type="radio"]:not(:disabled):not([aria-disabled="true"]),
+[role="button"]:not([aria-disabled="true"]),
+[role="link"]:not([aria-disabled="true"]),
+[role="checkbox"]:not([aria-disabled="true"]),
+[role="switch"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]),
+label:has(input[type="checkbox"]:not(:disabled):not([aria-disabled="true"])),
+label:has(input[type="radio"]:not(:disabled):not([aria-disabled="true"])) {
+  cursor: pointer;
+}
+
 button {
   color: inherit;
 }
@@ -3417,10 +3435,12 @@ svg {
   align-items: center;
   justify-content: center;
   padding: 64px;
+  cursor: pointer;
   background: rgb(5 7 12 / 94%);
 }
 
 .property-lightbox-image {
+  cursor: default;
   position: relative;
   width: min(1100px, 86vw);
   height: min(80vh, 850px);

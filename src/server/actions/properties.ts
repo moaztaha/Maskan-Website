@@ -14,6 +14,10 @@ type CreatePropertyResult =
     | { ok: true; propertyId: string }
     | { ok: false; error: string };
 
+type DeletePropertyResult =
+    | { ok: true; imageCleanupFailed: boolean }
+    | { ok: false; error: string };
+
 // Generate a unique slug from the property title.
 async function generateUniqueSlug(title: string, excludeId?: string): Promise<string> {
     const baseSlug =
@@ -45,6 +49,7 @@ export async function updateProperty(
     propertyId: string,
     formData: FormData,
 ): Promise<CreatePropertyResult> {
+
     const admin = await getCurrentAdmin();
     if (!admin) return { ok: false, error: "You are not authorized to update properties." };
 
@@ -58,6 +63,7 @@ export async function updateProperty(
         file: formData.get(`image-${index}`) || undefined,
         alt: String(formData.get(`imageAlt-${index}`) ?? ""),
     }));
+
     const parsed = propertySchema.safeParse({
         title: String(formData.get("title") ?? ""),
         description: String(formData.get("description") ?? ""),
@@ -79,7 +85,18 @@ export async function updateProperty(
         amenities: formData.getAll("amenities").map(String),
         images,
     });
-    if (!parsed.success) return { ok: false, error: "Please check the property details and try again." };
+    if (!parsed.success) {
+    console.error(
+        "[PROPERTY_VALIDATION_ERROR]",
+        parsed.error.issues
+    );
+
+    return {
+        ok: false,
+        error: "Please check the property details and try again.",
+    };
+}
+
 
     const data = parsed.data;
     try {
@@ -105,27 +122,147 @@ export async function updateProperty(
                 amenities: { set: amenityIds.map((id) => ({ id })) },
             },
         });
+        console.log(
+    "[IMAGE FILE DETAILS]",
+    data.images.map((image, index) => {
+        const file = image.file;
 
-        for (const [position, image] of data.images.entries()) {
-            const previous = current.images.find((item) => item.position === position);
-            if (image.file) {
-                const replacement = await uploadAndSaveImage({ file: image.file, propertyId, alt: image.alt, position, isCover: position === 0 });
-                if (previous) {
-                    await prisma.propertyImage.delete({ where: { id: previous.id } });
-                    await deleteImage(previous.publicId);
-                }
-                void replacement;
-            } else if (previous) {
-                await prisma.propertyImage.update({ where: { id: previous.id }, data: { alt: image.alt, isCover: position === 0 } });
-            } else {
-                return { ok: false, error: "Please add an image for each image slot." };
-            }
+        if (!(file instanceof File)) {
+            return {
+                index,
+                isFile: false,
+                value: file,
+            };
         }
+
+        return {
+            index,
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            sizeInMB: (file.size / 1024 / 1024).toFixed(2),
+        };
+    })
+);
+
+for (const [position, image] of data.images.entries()) {
+    const previous = current.images.find(
+        (item) => item.position === position
+    );
+
+    try {
+        console.log(`[UPDATE_IMAGE_${position}] Started`);
+
+        if (image.file) {
+            console.log(`[UPDATE_IMAGE_${position}] Uploading new image`);
+
+            await uploadAndSaveImage({
+                file: image.file,
+                propertyId,
+                alt: image.alt,
+                position,
+                isCover: position === 0,
+            });
+
+            console.log(`[UPDATE_IMAGE_${position}] Upload successful`);
+
+            if (previous) {
+                console.log(`[UPDATE_IMAGE_${position}] Deleting old image`);
+
+                await prisma.propertyImage.delete({
+                    where: { id: previous.id },
+                });
+
+                await deleteImage(previous.publicId);
+
+                console.log(`[UPDATE_IMAGE_${position}] Old image deleted`);
+            }
+            console.log(
+    "[IMAGE FILE DETAILS]",
+    images.map((image, index) => {
+        const file = image.file;
+
+        if (!(file instanceof File)) {
+            return {
+                index,
+                isFile: false,
+                value: file,
+            };
+        }
+
+        return {
+            index,
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            sizeInMB: (file.size / 1024 / 1024).toFixed(2),
+        };
+    })
+);
+        } else if (previous) {
+            await prisma.propertyImage.update({
+                where: { id: previous.id },
+                data: {
+                    alt: image.alt,
+                    isCover: position === 0,
+                },
+            });
+        } else {
+            throw new Error(`Missing image at position ${position}`);
+        }
+    } catch (error) {
+        console.error(`[UPDATE_IMAGE_${position}_ERROR]`, error);
+        throw error;
+    }
+}
         revalidatePath("/admin/properties");
         revalidatePath("/");
         return { ok: true, propertyId };
+    } catch (error) {
+    console.error("[UPDATE_PROPERTY_ERROR]", {
+        name: error instanceof Error ? error.name : "Unknown",
+        message: error instanceof Error ? error.message : error,
+        stack: error instanceof Error ? error.stack : undefined,
+        cause: error instanceof Error ? error.cause : undefined,
+    });
+
+    return {
+        ok: false,
+        error: "Unable to update the property. Please try again.",
+    };
+}
+}
+
+export async function deleteProperty(propertyId: string): Promise<DeletePropertyResult> {
+    const admin = await getCurrentAdmin();
+    if (!admin) return { ok: false, error: "You are not authorized to delete properties." };
+
+    const property = await prisma.property.findUnique({
+        where: { id: propertyId },
+        select: {
+            id: true,
+            images: { select: { publicId: true } },
+            _count: { select: { inquiries: true } },
+        },
+    });
+    if (!property) return { ok: false, error: "This property could not be found." };
+    if (property._count.inquiries > 0) {
+        return { ok: false, error: "This property has inquiries and cannot be deleted." };
+    }
+
+    try {
+        await prisma.property.delete({ where: { id: propertyId } });
+        const imageCleanup = await Promise.allSettled(
+            property.images.map(({ publicId }) => deleteImage(publicId)),
+        );
+        revalidatePath("/admin/properties");
+        revalidatePath("/");
+        return {
+            ok: true,
+            imageCleanupFailed: imageCleanup.some((result) => result.status === "rejected"),
+        };
     } catch {
-        return { ok: false, error: "Unable to update the property. Please try again." };
+        return { ok: false, error: "Unable to delete this property. Please try again." };
     }
 }
 
@@ -292,7 +429,9 @@ export async function createProperty(
             ok: true,
             propertyId: property.id,
         };
-    } catch {
+    } catch (error) {
+        console.error("[CREATE_PROPERTY_ERROR]", error);
+
         return {
             ok: false,
             error: "Unable to create the property. Please try again.",

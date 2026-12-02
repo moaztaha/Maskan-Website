@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "motion/react";
 import {
   Area,
   AreaChart,
@@ -80,7 +81,7 @@ export function InquiryActivityChart({
           aria-label="Chart time range"
         >
           {(["30 Days", "7 Days"] as const).map((item) => (
-            <button
+            <motion.button
               key={item}
               type="button"
               onClick={() => setRange(item)}
@@ -89,9 +90,12 @@ export function InquiryActivityChart({
                 ? "bg-bg-surface text-text-primary shadow-sm"
                 : "text-text-muted hover:text-text-primary"
                 }`}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              transition={{ duration: 0.14 }}
             >
               {item}
-            </button>
+            </motion.button>
           ))}
         </div>
       </div>

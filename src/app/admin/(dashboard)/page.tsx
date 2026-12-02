@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Download, Plus } from "lucide-react";
-import { DashboardStats } from "@/components/admin/dashboard/components/DashboardStats";
-import { InquiryActivityChart } from "@/components/admin/dashboard/components/InquiryActivityChart";
-import { LatestInquiries } from "@/components/admin/dashboard/components/LatestInquiries";
-import { PropertyStatusChart } from "@/components/admin/dashboard/components/PropertyStatusChart";
+import { DashboardStats } from "@/components/admin/dashboard/DashboardStats";
+import { InquiryActivityChart } from "@/components/admin/dashboard/InquiryActivityChart";
+import { PropertyStatusChart } from "@/components/admin/dashboard/PropertyStatusChart";
 import { getDashboardStats } from "@/server/queries/admin-dashboard";
 import { getInquiries, getInquiryActivity } from "@/server/queries/inquiries";
 import { Suspense } from "react";
 import { DashboardSkeleton } from "@/components/ui/LoadingSkeletons";
+import { LatestInquiries } from "@/components/admin/dashboard/LatestInquiries";
 
 
 type PageProps = {

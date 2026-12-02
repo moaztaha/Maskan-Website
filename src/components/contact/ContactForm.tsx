@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, LoaderCircle, Mail, Phone, Send, Tag, User } from "lucide-react";
+import { LoaderCircle, Mail, Phone, Send, Tag, User } from "lucide-react";
 import { inquirySchema } from "@/lib/validations/inquiry.schema";
 import type { InquirySubmissionResult } from "@/types/inquiry";
+import { toast } from "sonner";
+import { motion } from "motion/react";
 
 type ContactField = "name" | "phone" | "email" | "subject" | "message";
 type FieldErrors = Partial<Record<ContactField, string>>;
@@ -12,14 +14,10 @@ export function ContactForm({ action }: {
   action: (formData: FormData) => Promise<InquirySubmissionResult>;
 }) {
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(false);
-    setFormError(null);
 
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -40,22 +38,24 @@ export function ContactForm({ action }: {
         if (field && !nextErrors[field]) nextErrors[field] = issue.message;
       }
       setErrors(nextErrors);
+      toast.error("Please check the highlighted contact fields.");
       return;
     }
 
     setErrors({});
     formData.set("propertyId", "");
     setIsSubmitting(true);
+    const toastId = toast.loading("Sending your message…");
     try {
       const result = await action(formData);
       if (result.ok) {
-        setSubmitted(true);
+        toast.success("Your message has been sent successfully.", { id: toastId });
         form.reset();
       } else {
-        setFormError(result.error);
+        toast.error(result.error, { id: toastId });
       }
     } catch {
-      setFormError("We could not send your message. Please try again.");
+      toast.error("We could not send your message. Please try again.", { id: toastId });
     } finally {
       setIsSubmitting(false);
     }
@@ -96,12 +96,10 @@ export function ContactForm({ action }: {
         <textarea id="contact-message" name="message" rows={5} placeholder="Type your request details here..." required aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? "contact-message-error" : undefined}/>
         {errors.message ? <small className="contact-field-error" id="contact-message-error">{errors.message}</small> : null}
       </label>
-      {formError ? <p className="contact-form-error" role="alert">{formError}</p> : null}
-      {submitted ? <p className="contact-success" role="status"><CheckCircle2 size={20} aria-hidden="true"/>Your message has been sent successfully. One of our agents will contact you soon.</p> : null}
-      <button className="contact-submit" type="submit" disabled={isSubmitting}>
+      <motion.button className="contact-submit" type="submit" disabled={isSubmitting} whileHover={{ y: isSubmitting ? 0 : -1 }} whileTap={{ scale: isSubmitting ? 1 : 0.98 }}>
         {isSubmitting ? <LoaderCircle size={19} className="contact-spinner" aria-hidden="true"/> : <Send size={19} aria-hidden="true"/>}
         {isSubmitting ? "Sending message…" : "Send Message"}
-      </button>
+      </motion.button>
       <span className="visually-hidden" aria-live="polite">{isSubmitting ? "Sending your message" : ""}</span>
     </form>
   );

@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-import { AdminHeader } from "@/components/admin/dashboard/shared/AdminHeader";
-import { AdminNavProvider } from "@/components/admin/dashboard/shared/AdminNavContext";
+import { AdminHeader } from "@/components/admin/shared/AdminHeader";
+import { AdminNavProvider } from "@/components/admin/shared/AdminNavContext";
 import { Container } from "@/components/layout/Container";
 import { redirect } from "next/navigation";
 import { getCurrentAdmin } from "@/server/auth/get-current-admin";
 import { AdminDashboardShellSkeleton } from "@/components/ui/LoadingSkeletons";
-import { AdminSidebar } from "@/components/admin/dashboard/shared/AdminSidebar";
+import { AdminSidebar } from "@/components/admin/shared/AdminSidebar";
 
 export default function DashboardLayout({
   children,

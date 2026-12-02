@@ -1,4 +1,7 @@
+"use client";
+
 import { Building2, CheckCircle2, BadgeDollarSign, MessageSquareText, ArrowUpRight } from "lucide-react";
+import { motion } from "motion/react";
 
 type DashboardStatsData = {
   properties: {
@@ -65,8 +68,15 @@ export function DashboardStats({ status }: DashboardStatsProps) {
 
   return (
     <section aria-label="Platform metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {metrics.map(({ label, value, change, note, icon: Icon, tone }) => (
-        <article key={label} className="rounded-xl border border-border bg-bg-surface p-5 shadow-sm sm:p-6">
+      {metrics.map(({ label, value, change, note, icon: Icon, tone }, index) => (
+        <motion.article
+          key={label}
+          className="rounded-xl border border-border bg-bg-surface p-5 shadow-sm sm:p-6"
+          initial={{ opacity: 0.75, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: index * 0.04 }}
+          whileHover={{ y: -2 }}
+        >
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-text-secondary">{label}</p>
@@ -80,7 +90,7 @@ export function DashboardStats({ status }: DashboardStatsProps) {
             </span>
             <span className="text-text-muted">{note}</span>
           </div>
-        </article>
+        </motion.article>
       ))}
     </section>
   );

@@ -9,6 +9,7 @@ import type {
   PropertyFilters,
   Area,
 } from "@/types/property";
+import { cache } from "react";
 
 
 const propertyInclude = {
@@ -48,14 +49,49 @@ export async function getAmenities(): Promise<Amenity[]> {
   });
 }
 
-export async function getAdminProperties() {
-  return prisma.property.findMany({
-    orderBy: { createdAt: "desc" },
+export async function getAdminProperties({
+  page = 1,
+  pageSize = 10,
+  search,
+  status,
+  type,
+  sort = "newest",
+}: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: "DRAFT" | "PUBLISHED" | "SOLD";
+  type?: "APARTMENT" | "VILLA" | "DUPLEX" | "LAND" | "SHOP" | "OFFICE" | "CHALET";
+  sort?: "newest" | "price_asc" | "price_desc";
+} = {}) {
+  const safePage = Math.max(1, page);
+  const safePageSize = Math.min(100, Math.max(1, pageSize));
+  const where: Prisma.PropertyWhereInput = {
+    ...(status ? { status } : {}),
+    ...(type ? { type } : {}),
+    ...(search?.trim() ? { OR: [
+      { title: { contains: search.trim(), mode: "insensitive" } },
+      { area: { name: { contains: search.trim(), mode: "insensitive" } } },
+      { area: { city: { name: { contains: search.trim(), mode: "insensitive" } } } },
+    ] } : {}),
+  };
+  const orderBy: Prisma.PropertyOrderByWithRelationInput = sort === "price_asc"
+    ? { price: "asc" }
+    : sort === "price_desc" ? { price: "desc" } : { createdAt: "desc" };
+  const [items, total] = await Promise.all([
+    prisma.property.findMany({
+    where,
+    orderBy,
+    skip: (safePage - 1) * safePageSize,
+    take: safePageSize,
     include: {
       area: { include: { city: { include: { governorate: true } } } },
       images: { orderBy: { position: "asc" } },
     },
-  });
+  }),
+    prisma.property.count({ where }),
+  ]);
+  return { items, total, page: safePage, pageSize: safePageSize };
 }
 
 export async function getAdminPropertyById(id: string) {
@@ -215,39 +251,39 @@ function mapProperty(property: PropertyWithRelations): Property {
   };
 }
 
-export async function getPropertyBySlug(
-  slug: string,
-): Promise<Property | null> {
-  const property = await prisma.property.findFirst({
-    where: {
-      slug,
-      status: {
-        in: ["PUBLISHED", "SOLD"],
+export const getPropertyBySlug = cache(
+  async (slug: string): Promise<Property | null> => {
+    const property = await prisma.property.findFirst({
+      where: {
+        slug,
+        status: {
+          in: ["PUBLISHED", "SOLD"],
+        },
       },
-    },
-    include: {
-      area: {
-        include: {
-          city: {
-            include: {
-              governorate: true,
+      include: {
+        area: {
+          include: {
+            city: {
+              include: {
+                governorate: true,
+              },
             },
           },
         },
-      },
-      images: {
-        orderBy: {
-          position: "asc",
+        images: {
+          orderBy: {
+            position: "asc",
+          },
         },
+        amenities: true,
       },
-      amenities: true,
-    },
-  });
+    });
 
-  if (!property) return null;
+    if (!property) return null;
 
-  return mapProperty(property);
-}
+    return mapProperty(property);
+  },
+);
 
 export async function getFeaturedProperties(
   limit = 8,
@@ -382,16 +418,17 @@ export async function getLandingStats(
     },
   });
 
-  const sumPerSqm = sales.reduce(
-    (sum, property) =>
-      sum + Number(property.price) / property.areaSqm,
-    0,
-  );
+  let measuredPropertyCount = 0;
+  const sumPerSqm = sales.reduce((sum, property) => {
+    if (property.areaSqm === null || property.areaSqm <= 0) return sum;
+    measuredPropertyCount += 1;
+    return sum + Number(property.price) / property.areaSqm;
+  }, 0);
 
   return {
     totalCount: sales.length,
-    averagePricePerSqm: sales.length
-      ? Math.round(sumPerSqm / sales.length)
+    averagePricePerSqm: measuredPropertyCount
+      ? Math.round(sumPerSqm / measuredPropertyCount)
       : 0,
   };
 }

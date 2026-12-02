@@ -1,11 +1,14 @@
 "use client";
 
-import { DataTable, type Column } from "@/components/admin/dashboard/shared/DataTable";
+import { DataTable, type Column } from "@/components/admin/shared/DataTable";
 import { Eye, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ViewInquiryDialog } from "../shared/ViewInquiryDialog";
-import { DeleteInquiryDialog } from "../shared/DeleteInquiryDialog";
+import { DeleteConfirmationDialog } from "../shared/DeleteConfirmationDialog";
+import { deleteInquiry as deleteInquiryAction } from "@/server/actions/inquiries";
+import { toast } from "sonner";
+import { motion } from "motion/react";
 
 function initials(name: string) {
   return name.split(" ").slice(0, 2).map((part) => part[0]).join("");
@@ -61,8 +64,30 @@ export function LatestInquiries({ data }: LatestInquiriesProps) {
   const router = useRouter();
   const [selectedInquiry, setSelectedInquiry] = useState<Inquiry | null>(null);
   const [inquiryToDelete, setInquiryToDelete] = useState<Inquiry | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const viewInquiry = (inquiry: Inquiry) => setSelectedInquiry(inquiry);
   const deleteInquiry = (inquiry: Inquiry) => setInquiryToDelete(inquiry);
+
+  async function confirmDelete() {
+    if (!inquiryToDelete || isDeleting) return;
+    const deletingInquiry = inquiryToDelete;
+    const toastId = toast.loading("Deleting inquiry…");
+    setIsDeleting(true);
+    try {
+      const result = await deleteInquiryAction(deletingInquiry.id);
+      if (!result.ok) {
+        toast.error(result.error, { id: toastId });
+        return;
+      }
+      toast.success("Inquiry deleted.", { id: toastId });
+      setInquiryToDelete(null);
+      router.refresh();
+    } catch {
+      toast.error("Unable to delete this inquiry. Please try again.", { id: toastId });
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   const columns: Column<Inquiry>[] = [
     {
@@ -107,29 +132,33 @@ export function LatestInquiries({ data }: LatestInquiriesProps) {
       className: "w-20 text-right",
       renderCell: (inquiry) => (
         <div className="flex items-center justify-end gap-1">
-          <button
+          <motion.button
             type="button"
             aria-label={`View inquiry from ${inquiry.name}`}
             onClick={() => viewInquiry(inquiry)}
             className="group cursor-pointer rounded-lg p-2"
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.94 }}
           >
             <Eye size={18} className="text-green-600 transition-colors duration-200" />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             aria-label={`Delete inquiry from ${inquiry.name}`}
             onClick={() => deleteInquiry(inquiry)}
             className="group cursor-pointer rounded-lg p-2"
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.94 }}
           >
             <Trash2 size={18} className="text-red-500 transition-colors duration-200" />
-          </button>
+          </motion.button>
         </div>
       ),
     },
   ];
 
   const mobileCards = inquiries.map((inquiry) => (
-    <article key={inquiry.id} className="rounded-xl border border-border bg-bg-surface p-4 shadow-xs">
+    <motion.article key={inquiry.id} className="rounded-xl border border-border bg-bg-surface p-4 shadow-xs" initial={{ opacity: 0.8, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} whileHover={{ y: -2 }}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary">
@@ -157,26 +186,30 @@ export function LatestInquiries({ data }: LatestInquiriesProps) {
       </dl>
 
       <div className="mt-4 flex justify-end gap-2 border-t border-border pt-3">
-        <button
+        <motion.button
           type="button"
           aria-label={`View inquiry from ${inquiry.name}`}
           onClick={() => viewInquiry(inquiry)}
           className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-bg-surface px-3 text-sm font-medium text-text-primary transition-colors hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.98 }}
         >
           <Eye size={16} className="text-green-600" />
           View
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           type="button"
           aria-label={`Delete inquiry from ${inquiry.name}`}
           onClick={() => deleteInquiry(inquiry)}
           className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-bg-surface px-3 text-sm font-medium text-text-primary transition-colors hover:bg-bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.98 }}
         >
           <Trash2 size={16} className="text-red-500" />
           Delete
-        </button>
+        </motion.button>
       </div>
-    </article>
+    </motion.article>
   ));
 
   return (
@@ -207,12 +240,22 @@ export function LatestInquiries({ data }: LatestInquiriesProps) {
           selectedInquiry={selectedInquiry}
           onClose={() => setSelectedInquiry(null)}
         />
-        <DeleteInquiryDialog
-          open={inquiryToDelete !== null}
-          inquiryName={inquiryToDelete?.name ?? ""}
-          onClose={() => setInquiryToDelete(null)}
-          onConfirm={() => setInquiryToDelete(null)}
-        />
+<DeleteConfirmationDialog
+  open={inquiryToDelete !== null}
+  title="Delete inquiry?"
+  description={
+    <>
+      Are you sure you want to permanently delete the inquiry from{" "}
+      <strong className="text-text-primary">
+        {inquiryToDelete?.name}
+      </strong>
+      ? This action cannot be undone.
+    </>
+  }
+  onClose={() => setInquiryToDelete(null)}
+  onConfirm={confirmDelete}
+  isDeleting={isDeleting}
+/>
       </div>
     </section>
   );

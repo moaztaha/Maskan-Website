@@ -2,7 +2,7 @@
 "use client";
 
 import { Dialog } from "radix-ui";
-import { X } from "lucide-react";
+import { motion } from "motion/react";
 
 type InquiryDialogData = {
     name: string;
@@ -31,9 +31,12 @@ export function ViewInquiryDialog({
             }}
         >
             <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] transition-opacity" />
+                <Dialog.Overlay asChild>
+                    <motion.div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }} />
+                </Dialog.Overlay>
 
-                <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[calc(100%-32px)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-bg-surface text-text-primary shadow-lg">
+                <Dialog.Content asChild>
+                <motion.div className="fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[calc(100%-32px)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-bg-surface text-text-primary shadow-lg" initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.2, ease: "easeOut" }}>
                     {/* Header */}
                     <div className="flex items-start justify-between gap-4 border-b border-border bg-bg-subtle px-6 py-4">
                         <div>
@@ -130,6 +133,7 @@ export function ViewInquiryDialog({
                             </a>
                         )}
                     </div>
+                </motion.div>
                 </Dialog.Content>
             </Dialog.Portal>
         </Dialog.Root>

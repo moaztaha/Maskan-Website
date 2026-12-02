@@ -1,5 +1,16 @@
+
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
-  return { rules: [] };
+  const siteUrl =
+    process.env.SITE_URL ?? "https://maskan-website-seven.vercel.app";
+
+  return {
+    rules: {
+      userAgent: "*",
+      allow: "/",
+      disallow: ["/admin/", "/api/"],
+    },
+    sitemap: `${siteUrl}/sitemap.xml`,
+  };
 }

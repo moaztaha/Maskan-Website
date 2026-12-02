@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { motion } from "motion/react";
 
 export function PropertyDescription({ description }: { description: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -10,10 +11,10 @@ export function PropertyDescription({ description }: { description: string }) {
     <div className={`property-description${expanded ? " is-expanded" : ""}`}>
       <p>{description}</p>
       {description.length > 260 && (
-        <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+        <motion.button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} whileHover={{ x: 2 }} whileTap={{ scale: 0.98 }}>
           {expanded ? "Read Less" : "Read More"}
           <ChevronDown size={17} aria-hidden="true" />
-        </button>
+        </motion.button>
       )}
     </div>
   );
